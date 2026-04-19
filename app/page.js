@@ -1,14 +1,12 @@
 "use client";
 import { useState, useRef, useEffect, useCallback } from "react";
 
-// ── COLORS ────────────────────────────────────────────────────────────
 const C = {
   navy:"#0C2340", blue:"#185FA5", lb:"#7AB3D9",
   cream:"#F5F3F0", white:"#fff", gray:"#8A8F9A",
   border:"#D8D4CE", green:"#2D9E6B", orange:"#C97A2A", red:"#C0392B"
 };
 
-// ── PROMPTS ───────────────────────────────────────────────────────────
 const BASE = `IDENTITY: You are writing outbound for Chet Morgis, Account Executive at Sigma Computing, MidAtlantic. Sign all outbound as "— Chet" only — no title, no company, no links.
 
 SIGMA = data application platform (NEVER call it a BI tool). Native on Snowflake, Databricks, BigQuery.
@@ -44,11 +42,10 @@ REFERENCES (always named, always specific):
 
 WHAT ACTUALLY DRIVES REPLIES — 5 PRINCIPLES:
 1. PEER + SPECIFIC USE CASE HOOK — name the peer AND the workflow. Never "customers like you."
-   RIGHT: "Teams like Mindbody and Workato use Sigma for embedded dashboard delivery and white-labeled analytics — instead of building from scratch."
-2. TIGHT, PROBLEM-FIRST — 4–6 sentences total. Open with their problem or world change. Re-engage: "When you spoke with our team, [X was the blocker] — what's changed is [Y]."
-3. HYPER-RELEVANCE — name their CDW and BI tool explicitly. Mirror their pain back. The reader should feel Chet did real homework.
-4. SINGLE CLEAR CTA — one ask, time-bound. "20–30 minutes next week to look at [specific use case]?" Break-up: "Worth one more look, or should I leave you alone?"
-5. SOCIAL PROOF = NAMED CUSTOMER + SPECIFIC WORKFLOW. RIGHT: "CRH uses Sigma for live headcount planning and board reporting on top of Snowflake — no Excel exports."
+2. TIGHT, PROBLEM-FIRST — 4–6 sentences total. Open with their problem or world change.
+3. HYPER-RELEVANCE — name their CDW and BI tool explicitly. Mirror their pain back.
+4. SINGLE CLEAR CTA — one ask, time-bound.
+5. SOCIAL PROOF = NAMED CUSTOMER + SPECIFIC WORKFLOW.
 
 TONE (non-negotiable):
 - Direct, specific, slightly provocative — never soft, never corporate
@@ -66,7 +63,7 @@ STEP 2 SPECIFIC PROBLEM: Actual operational pain day-to-day. Banned: "data chall
 STEP 3 CURRENT STATE: Name CDW and BI tool. How are they operating today?
 STEP 4 CONSEQUENCE: What does this cost them — time, revenue, bad decisions, bottlenecks?
 STEP 5 SIGMA ANGLE: ONE capability. Not a feature dump.
-STEP 6 PROOF: Named reference that matches their size/industry/stack. "[Company] went from [before] → [after] using Sigma for [workflow]."
+STEP 6 PROOF: Named reference that matches their size/industry/stack.
 STEP 7 POV: Sharp, slightly uncomfortable truth most reps wouldn't say.
 STEP 8 EMAIL TYPE: insight-led / question-led / story-led — choose one.
 STEP 9 CONFIDENCE CHECK: Would Chet respond to this? If not, flag it.
@@ -90,7 +87,11 @@ POV_LINE: [one sentence]
 EMAIL_TYPE: [insight-led / question-led / story-led]
 CTA_RATIONALE: [one sentence]
 IF_THEY_REPLY: [most likely first question]
-CONFIDENCE: [yes/no + one sentence]`;
+CONFIDENCE: [yes/no + one sentence]
+CONTACT_NAME: [first and last name of the contact extracted from input — best guess if partial]
+CONTACT_COMPANY: [company name extracted from input]
+CONTACT_TITLE: [title if mentioned, else leave blank]
+ANGLE_USED: [which of the 8 angles was chosen]`;
 
 const SEQUENCE_SYS = BASE + `
 
@@ -100,20 +101,17 @@ WHY_NOW: [trigger] | SPECIFIC_PROBLEM: [pain] | CURRENT_STATE: [stack + workflow
 SEQUENCE — 5 emails + LinkedIn note. Each piece distinct angle, no repetition.
 
 LINKEDIN NOTE: Under 300 chars. Peer-level. References something real. No pitch. No CTA.
-
-EMAIL 1 (Day 1) — Problem-first. Under 80 words. Open with POV/hook. Name CDW + BI tool. End with ONE diagnostic question — not a meeting ask. No logos. No links.
-
-EMAIL 2 (Day 5) — Peer use case. Under 100 words. Bridge E1 pain in one sentence (bridge, don't restate). Then: named customer + 2–3 specific workflows for their role/vertical. Time-bound CTA: "20–30 min next week to look at [use case]?"
-
+EMAIL 1 (Day 1) — Problem-first. Under 80 words. Open with POV/hook. Name CDW + BI tool. End with ONE diagnostic question. No logos. No links.
+EMAIL 2 (Day 5) — Peer use case. Under 100 words. Bridge E1 pain in one sentence. Named customer + 2–3 specific workflows. Time-bound CTA.
 EMAIL 3 (Day 10) — Urgency + social proof. Under 90 words. Different angle. Growth/hiring signal. Named reference + hard outcome. One CTA.
-
 EMAIL 4 (Day 15) — Objection-aware. Under 90 words. Address most likely pushback. Acknowledge without conceding. Reframe. One CTA.
-
-EMAIL 5 (Day 21) — Break-up. Under 60 words. Restate pain. Binary ask: "Worth one more look, or should I leave you alone?" OR Miami Grand Prix invite for top-tier contacts.
-
-QUALITY CHECK: different subject + angle per email? E2 bridges before logo? Every reference names a workflow + outcome? Exactly one CTA each? Re-engage uses "when you spoke with our team"?
+EMAIL 5 (Day 21) — Break-up. Under 60 words. Restate pain. Binary ask: "Worth one more look, or should I leave you alone?"
 
 OUTPUT (exact):
+CONTACT_NAME: [first and last name extracted from input]
+CONTACT_COMPANY: [company name extracted from input]
+CONTACT_TITLE: [title if mentioned, else blank]
+ANGLE_USED: [which of the 8 angles]
 DIAGNOSTIC_WHY_NOW: [text]
 DIAGNOSTIC_PROBLEM: [text]
 DIAGNOSTIC_CURRENT_STATE: [text]
@@ -156,10 +154,10 @@ const OBJECTION_SYS = BASE + `
 TASK: Objection map + reframe email.
 For stated objection + 4 most common for this buyer type:
 - WHY THEY THINK IT: real underlying fear/assumption
-- WHAT SHIFTS THEM: insight/reframe that actually moves them (not a feature list)
+- WHAT SHIFTS THEM: insight/reframe that actually moves them
 - EMAIL HANDLE: one sentence to pre-handle it in outbound without sounding defensive
 
-Then write a reframe email for the stated objection. Under 120 words. Acknowledge without conceding. Reframe, don't argue. Soft CTA. — Chet.
+Then write a reframe email. Under 120 words. Acknowledge without conceding. Reframe, don't argue. Soft CTA. — Chet.
 
 OUTPUT (exact):
 OBJECTION_1: [stated objection]
@@ -222,15 +220,33 @@ NON_RESPONSE_2: [cause] — FIX: [text]
 NON_RESPONSE_3: [cause] — FIX: [text]`;
 
 const INTERVIEW_SYS = {
-  oneoff: BASE + `\n\nINTERVIEW MODE: Ask Chet 3–5 targeted diagnostic questions BEFORE writing. Do not write any email yet. Cover: stack (CDW + BI tool), trigger/signal, best angle, prior Sigma history, best reference for their vertical. Numbered list, one sentence each. After answers, confirm and produce the email in the standard SUBJECT/BODY/BREAKDOWN format.`,
-  sequence: BASE + `\n\nINTERVIEW MODE: Ask Chet 4–6 questions BEFORE building the sequence. Cover: full stack, prior Sigma history, angle to run, best reference, cold vs re-engage, co-sell partner, what triggered the outreach. Numbered list, one sentence each. After answers, produce the full sequence.`,
+  oneoff: BASE + `\n\nINTERVIEW MODE: Ask Chet 3–5 targeted diagnostic questions BEFORE writing. Do not write any email yet. Cover: stack (CDW + BI tool), trigger/signal, best angle, prior Sigma history, best reference for their vertical. Numbered list, one sentence each. After answers, confirm and produce the email in the standard output format.`,
+  sequence: BASE + `\n\nINTERVIEW MODE: Ask Chet 4–6 questions BEFORE building the sequence. Cover: full stack, prior Sigma history, angle to run, best reference, cold vs re-engage, co-sell partner, what triggered the outreach. After answers, produce the full sequence.`,
   objections: BASE + `\n\nINTERVIEW MODE: Ask 2–3 clarifying questions before mapping objections: stated vs assumed? What exactly did they say and at what stage? What is their stack investment? After answers, produce full objection map and reframe email.`,
   subjects: BASE + `\n\nINTERVIEW MODE: Ask 3 questions before generating subject lines: which angle? what specific trigger? cold, re-engage, or follow-up? After answers, produce the full subject line bank.`
 };
 
+// Tracker natural language update system
+const TRACKER_UPDATE_SYS = `You are a tracker assistant for Chet Morgis's outbound log. Chet will tell you about engagement on a contact he emailed. Extract the update and return ONLY this exact format:
+
+MATCH_NAME: [contact name as given by Chet]
+MATCH_COMPANY: [company as given by Chet]
+OPENS: [number, or UNCHANGED]
+REPLIES: [number, or UNCHANGED]
+STATUS: [sent / opened / replied / meeting / dead — or UNCHANGED]
+NOTES: [any notes Chet mentioned, or UNCHANGED]
+
+Rules:
+- "opened" or open count mentioned → STATUS: opened
+- "replied" or "responded" or "got back to me" → STATUS: replied
+- "booked" or "meeting" or "on the calendar" → STATUS: meeting
+- "no response" or "dead" or "ghosted" or "nothing" → STATUS: dead
+- Extract numbers: "3 opens" → OPENS: 3, "1 reply" → REPLIES: 1
+- If not mentioned, use UNCHANGED
+- Keep it to just this format, no extra text`;
+
 const PROMPT_MAP = { oneoff: ONEOFF_SYS, sequence: SEQUENCE_SYS, objections: OBJECTION_SYS, subjects: SUBJECTS_SYS };
 
-// ── PARSE HELPERS ─────────────────────────────────────────────────────
 const rx = (raw, key) => raw.match(new RegExp(`^${key}:\\s*(.+)`, "im"))?.[1]?.trim() || "";
 const rxBlock = (raw, key, stop) => raw.match(new RegExp(`^${key}:\\s*([\\s\\S]+?)(?=${stop}|$)`, "im"))?.[1]?.trim() || "";
 
@@ -251,7 +267,13 @@ function parseOneOff(raw) {
     {k:"If They Reply", v: rx(raw,"IF_THEY_REPLY")},
     {k:"Confidence",    v: rx(raw,"CONFIDENCE")},
   ].filter(r=>r.v);
-  return {type:"oneoff", subj, body, diag};
+  const meta = {
+    name:  rx(raw,"CONTACT_NAME"),
+    co:    rx(raw,"CONTACT_COMPANY"),
+    title: rx(raw,"CONTACT_TITLE"),
+    angle: rx(raw,"ANGLE_USED"),
+  };
+  return {type:"oneoff", subj, body, diag, meta};
 }
 
 function parseSequence(raw) {
@@ -273,7 +295,13 @@ function parseSequence(raw) {
     body: rxBlock(raw, `EMAIL${n}_BODY`, n<5 ? `\\nEMAIL${n+1}_SUBJECT:` : `\\nSTRATEGY_NOTE:`),
   })).filter(e=>e.subj && e.body);
   const strategy = rxBlock(raw, "STRATEGY_NOTE", "ZZZNOMATCH");
-  return {type:"sequence", diag, liNote, emails, strategy};
+  const meta = {
+    name:  rx(raw,"CONTACT_NAME"),
+    co:    rx(raw,"CONTACT_COMPANY"),
+    title: rx(raw,"CONTACT_TITLE"),
+    angle: rx(raw,"ANGLE_USED"),
+  };
+  return {type:"sequence", diag, liNote, emails, strategy, meta};
 }
 
 function parseObjections(raw) {
@@ -308,7 +336,7 @@ const STATUS_META = {
   dead:    {label:"No Response", bg:"#F5F5F5", color:"#9E9E9E"},
 };
 
-// ── SMALL COMPONENTS ──────────────────────────────────────────────────
+// ── COMPONENTS ────────────────────────────────────────────────────────
 function Dots() {
   return (
     <div style={{display:"flex",gap:5,padding:"4px 0",alignItems:"center"}}>
@@ -321,12 +349,16 @@ function Dots() {
   );
 }
 
-function CopyBtn({text, label="Copy", style={}}) {
+function CopyBtn({text, label="Copy", style={}, onCopied}) {
   const [copied, setCopied] = useState(false);
   return (
     <button style={style} onClick={()=>{
-      navigator.clipboard.writeText(text).then(()=>{ setCopied(true); setTimeout(()=>setCopied(false),2000); });
-    }}>{copied ? "✓ Copied" : label}</button>
+      navigator.clipboard.writeText(text).then(()=>{
+        setCopied(true);
+        setTimeout(()=>setCopied(false), 2000);
+        if (onCopied) onCopied();
+      });
+    }}>{copied ? "✓ Sent" : label}</button>
   );
 }
 
@@ -357,14 +389,15 @@ function Badge({status}) {
   return <span style={{display:"inline-flex",alignItems:"center",padding:"3px 7px",borderRadius:10,fontSize:9.5,fontWeight:700,letterSpacing:.3,textTransform:"uppercase",background:m.bg,color:m.color,whiteSpace:"nowrap"}}>{m.label}</span>;
 }
 
-function SeqPiece({label, subj, day, body, isNote=false}) {
+function SeqPiece({label, subj, day, body, isNote=false, onCopy}) {
   const copyText = subj ? `Subject: ${subj}\n\n${body}` : body;
   return (
     <div style={{border:`1px solid ${C.border}`,borderRadius:7,overflow:"hidden",marginBottom:8}}>
       <div style={{background:C.navy,padding:"7px 11px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
         <span style={{fontFamily:"monospace",fontSize:8.5,letterSpacing:.9,color:C.lb,textTransform:"uppercase"}}>{label}</span>
         {day && <span style={{fontSize:8.5,color:"#3D6E9E",marginLeft:6,marginRight:"auto"}}>{day}</span>}
-        <CopyBtn text={copyText} label="Copy" style={{fontSize:10,fontWeight:600,color:"#3D6E9E",cursor:"pointer",border:"none",background:"none",fontFamily:"inherit"}}/>
+        <CopyBtn text={copyText} label="Copy" onCopied={onCopy}
+          style={{fontSize:10,fontWeight:600,color:"#3D6E9E",cursor:"pointer",border:"none",background:"none",fontFamily:"inherit"}}/>
       </div>
       {subj && <div style={{padding:"7px 11px",background:"#F0EDE8",borderBottom:`1px solid ${C.border}`,fontSize:11}}><strong style={{color:C.blue}}>Subject: </strong>{subj}</div>}
       <div style={{padding:"10px 11px",fontSize:11.5,lineHeight:1.75,color:"#1a1a2e",whiteSpace:"pre-wrap",fontStyle:isNote?"italic":"normal",background:isNote?"#FAFAF8":"transparent"}}>{body}</div>
@@ -390,31 +423,68 @@ function ObjCard({data}) {
   );
 }
 
-// ── MAIN APP ──────────────────────────────────────────────────────────
+function Toast({visible}) {
+  if (!visible) return null;
+  return (
+    <div style={{position:"fixed",bottom:24,left:"50%",transform:"translateX(-50%)",background:C.navy,color:"#fff",padding:"10px 20px",borderRadius:8,fontSize:13,fontWeight:600,zIndex:300,boxShadow:"0 4px 20px rgba(12,35,64,.3)",border:`1px solid ${C.blue}`,whiteSpace:"nowrap",pointerEvents:"none"}}>
+      ✓ Logged as Sent in Tracker
+    </div>
+  );
+}
+
+// ── MAIN ──────────────────────────────────────────────────────────────
 export default function Home() {
-  const [mode, setMode]           = useState("oneoff");
-  const [interview, setInterview] = useState(false);
-  const [messages, setMessages]   = useState([{role:"ai",text:"Hey Chet — drop me a contact and I'll write the email.\n\nName, title, company. Whatever signal you have: stack, hiring triggers, prior Sigma history, industry.\n\nSwitch modes up top for one-off emails, full sequences, objection handling, subject line banks, or the Tracker."}]);
-  const [input, setInput]         = useState("");
-  const [loading, setLoading]     = useState(false);
-  const [history, setHistory]     = useState([]);
-  const [seqResult, setSeqResult] = useState(null);
-  const [objResult, setObjResult] = useState(null);
+  const [mode, setMode]             = useState("oneoff");
+  const [interview, setInterview]   = useState(false);
+  const [messages, setMessages]     = useState([{role:"ai",text:"Hey Chet — drop me a contact and I'll write the email.\n\nName, title, company. Whatever signal you have: stack, hiring triggers, prior Sigma history, industry.\n\nCopying an email auto-logs it as Sent in the Tracker. Come back later and just say \"John Smith at Kapitus — 3 opens, replied\" and I'll update the record."}]);
+  const [input, setInput]           = useState("");
+  const [loading, setLoading]       = useState(false);
+  const [history, setHistory]       = useState([]);
+  const [seqResult, setSeqResult]   = useState(null);
+  const [objResult, setObjResult]   = useState(null);
   const [subjResult, setSubjResult] = useState(null);
-  const [records, setRecords]     = useState(()=>{ try{return JSON.parse(localStorage.getItem(STORE_KEY))||[];}catch{return [];} });
-  const [addOpen, setAddOpen]     = useState(false);
-  const [editRec, setEditRec]     = useState(null);
-  const [trkSearch, setTrkSearch] = useState("");
+  const [records, setRecords]       = useState(()=>{ try{return JSON.parse(localStorage.getItem(STORE_KEY))||[];}catch{return [];} });
+  const [editRec, setEditRec]       = useState(null);
+  const [trkSearch, setTrkSearch]   = useState("");
   const [trkFStatus, setTrkFStatus] = useState("");
-  const [trkFAngle, setTrkFAngle]  = useState("");
-  const emptyForm = {name:"",co:"",title:"",subj:"",date:new Date().toISOString().split("T")[0],type:"Cold",status:"sent",opens:"",replies:"",angle:"",notes:""};
-  const [form, setForm] = useState(emptyForm);
+  const [trkFAngle, setTrkFAngle]   = useState("");
+  const [toast, setToast]           = useState(false);
+  const [trkHistory, setTrkHistory] = useState([]);
+  const [trkInput, setTrkInput]     = useState("");
+  const [trkLoading, setTrkLoading] = useState(false);
   const chatEndRef = useRef(null);
+  const trkChatEndRef = useRef(null);
 
   useEffect(()=>{ chatEndRef.current?.scrollIntoView({behavior:"smooth"}); },[messages,loading]);
+  useEffect(()=>{ trkChatEndRef.current?.scrollIntoView({behavior:"smooth"}); },[trkHistory,trkLoading]);
   useEffect(()=>{ try{localStorage.setItem(STORE_KEY,JSON.stringify(records));}catch{} },[records]);
 
   const angles = ["RevOps / GTM","Embedded / Data Apps","BI Takeout","FP&A / Finance","Self-Serve BI","Snowflake-Led","Warm Reactivation","Partner-Led"];
+
+  // ── AUTO-LOG on copy ────────────────────────────────────────────────
+  const autoLog = useCallback((meta, subj, emailType="Cold") => {
+    setRecords(r => {
+      const exists = r.find(x => x.name===meta?.name && x.co===meta?.co && x.subj===subj);
+      if (exists) return r;
+      return [{
+        id:      Date.now().toString(),
+        name:    meta?.name  || "",
+        co:      meta?.co    || "",
+        title:   meta?.title || "",
+        subj:    subj || "",
+        date:    new Date().toISOString().split("T")[0],
+        type:    emailType,
+        status:  "sent",
+        opens:   0,
+        replies: 0,
+        angle:   meta?.angle || "",
+        notes:   "",
+        ts:      Date.now(),
+      }, ...r];
+    });
+    setToast(true);
+    setTimeout(()=>setToast(false), 2500);
+  }, []);
 
   const changeMode = (m) => {
     setMode(m);
@@ -428,6 +498,7 @@ export default function Home() {
     setMessages([{role:"ai",text:interview?"Interview mode off — drop a contact and I'll write immediately.":"Interview mode on — drop a name and company, I'll ask what I need before writing."}]);
   };
 
+  // ── MAIN SEND ───────────────────────────────────────────────────────
   const send = useCallback(async () => {
     const text = input.trim();
     if (!text || loading) return;
@@ -462,7 +533,7 @@ export default function Home() {
         } else if (mode==="sequence") {
           const p = parseSequence(raw);
           setSeqResult(p);
-          setMessages(m=>[...m,{role:"ai",text:`Sequence built — ${p.emails.length} emails + LinkedIn note + diagnostic in the right panel.\n\nWant me to sharpen any email or swap the reference?`}]);
+          setMessages(m=>[...m,{role:"ai",text:`Sequence built — ${p.emails.length} emails + LinkedIn note in the right panel.\n\nHit Copy on any email to mark it Sent in the Tracker automatically.`}]);
         } else if (mode==="objections") {
           const p = parseObjections(raw);
           setObjResult(p);
@@ -481,14 +552,67 @@ export default function Home() {
     setLoading(false);
   },[input,loading,history,mode,interview]);
 
-  const onKey = (e) => { if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();} };
+  // ── TRACKER UPDATE SEND ─────────────────────────────────────────────
+  const sendTrkUpdate = useCallback(async () => {
+    const text = trkInput.trim();
+    if (!text || trkLoading) return;
+    setTrkInput("");
+    const newH = [...trkHistory, {role:"user", text}];
+    setTrkHistory(newH);
+    setTrkLoading(true);
 
-  // tracker
-  const saveRecord = () => {
-    if (!form.name||!form.co) return alert("Name and company required.");
-    setRecords(r=>[{...form,id:Date.now().toString(),opens:parseInt(form.opens)||0,replies:parseInt(form.replies)||0,ts:Date.now()},...r]);
-    setForm(emptyForm); setAddOpen(false);
-  };
+    try {
+      const res = await fetch("/api/chat", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({
+          model:"claude-sonnet-4-6", max_tokens:300,
+          system: TRACKER_UPDATE_SYS,
+          messages: [{role:"user", content:text}]
+        })
+      });
+      const data = await res.json();
+      const raw  = (data.content?.[0]?.text||"").trim();
+
+      const matchName = rx(raw,"MATCH_NAME");
+      const matchCo   = rx(raw,"MATCH_COMPANY");
+      const opens     = rx(raw,"OPENS");
+      const replies   = rx(raw,"REPLIES");
+      const status    = rx(raw,"STATUS");
+      const notes     = rx(raw,"NOTES");
+
+      const lastName = matchName.split(" ").pop().toLowerCase();
+      const coLower  = matchCo.toLowerCase();
+      let matched = false;
+
+      setRecords(r => r.map(rec => {
+        const recLast = rec.name.split(" ").pop().toLowerCase();
+        const recCo   = (rec.co||"").toLowerCase();
+        const isMatch = (lastName && recLast.includes(lastName)) || (coLower && recCo.includes(coLower));
+        if (!isMatch) return rec;
+        matched = true;
+        return {
+          ...rec,
+          opens:   opens   !== "UNCHANGED" ? (parseInt(opens)  ||0) : rec.opens,
+          replies: replies !== "UNCHANGED" ? (parseInt(replies)||0) : rec.replies,
+          status:  status  !== "UNCHANGED" ? status   : rec.status,
+          notes:   notes   !== "UNCHANGED" ? notes    : rec.notes,
+        };
+      }));
+
+      const reply = matched
+        ? `Updated${matchName?" "+matchName:""}${matchCo?" at "+matchCo:""}.${status!=="UNCHANGED"?" Status → "+status+".":""}${opens!=="UNCHANGED"?" Opens → "+opens+".":""}${replies!=="UNCHANGED"?" Replies → "+replies+".":""}`
+        : `Couldn't find "${matchName||matchCo}" in the tracker. Check the name or company and try again.`;
+
+      setTrkHistory(h=>[...h, {role:"ai", text:reply}]);
+    } catch(e) {
+      setTrkHistory(h=>[...h, {role:"ai", text:`Error: ${e.message}`}]);
+    }
+    setTrkLoading(false);
+  },[trkInput,trkLoading,trkHistory]);
+
+  const onKey    = (e) => { if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();} };
+  const onTrkKey = (e) => { if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendTrkUpdate();} };
+
   const deleteRec = (id) => { if(window.confirm("Delete?")) setRecords(r=>r.filter(x=>x.id!==id)); };
   const saveEdit  = () => { setRecords(r=>r.map(x=>x.id===editRec.id?{...editRec,opens:parseInt(editRec.opens)||0,replies:parseInt(editRec.replies)||0}:x)); setEditRec(null); };
 
@@ -497,23 +621,26 @@ export default function Home() {
     return (!trkSearch||txt.includes(trkSearch.toLowerCase()))&&(!trkFStatus||r.status===trkFStatus)&&(!trkFAngle||r.angle===trkFAngle);
   });
 
-  const total=records.length, openedN=records.filter(r=>r.opens>0||["opened","replied","meeting"].includes(r.status)).length,
+  const total=records.length,
+    openedN=records.filter(r=>r.opens>0||["opened","replied","meeting"].includes(r.status)).length,
     repliedN=records.filter(r=>r.replies>0||["replied","meeting"].includes(r.status)).length,
-    meetingsN=records.filter(r=>r.status==="meeting").length, deadN=records.filter(r=>r.status==="dead").length;
+    meetingsN=records.filter(r=>r.status==="meeting").length,
+    deadN=records.filter(r=>r.status==="dead").length;
 
   const angleStats=angles.map(a=>({name:a,sent:records.filter(r=>r.angle===a).length,replied:records.filter(r=>r.angle===a&&(r.replies>0||["replied","meeting"].includes(r.status))).length})).filter(s=>s.sent>0);
   const maxSent=Math.max(...angleStats.map(s=>s.sent),1);
   const hotAccount=records.find(r=>r.opens>1&&r.replies===0&&r.status!=="meeting"&&r.status!=="dead");
   const hasSide=["sequence","objections","subjects"].includes(mode);
 
-  // ── STYLES ──────────────────────────────────────────────────────────
-  const inp = {fontFamily:"inherit",fontSize:12.5,padding:"7px 9px",border:`1.5px solid ${C.border}`,borderRadius:6,outline:"none",color:C.navy,background:C.cream,width:"100%",boxSizing:"border-box"};
-  const sel = {...inp,cursor:"pointer",appearance:"none"};
+  const inp  = {fontFamily:"inherit",fontSize:12.5,padding:"7px 9px",border:`1.5px solid ${C.border}`,borderRadius:6,outline:"none",color:C.navy,background:C.cream,width:"100%",boxSizing:"border-box"};
+  const sel  = {...inp,cursor:"pointer",appearance:"none"};
   const btnP = {fontFamily:"inherit",fontSize:11.5,fontWeight:600,padding:"6px 14px",borderRadius:6,border:"none",cursor:"pointer",background:C.blue,color:"#fff"};
   const btnG = {...btnP,background:"transparent",color:C.gray,border:`1px solid ${C.border}`};
 
   return (
     <div style={{display:"flex",flexDirection:"column",height:"100vh",background:C.cream,fontFamily:"'DM Sans',system-ui,sans-serif",color:C.navy,overflow:"hidden"}}>
+
+      <Toast visible={toast}/>
 
       {/* HEADER */}
       <div style={{background:C.navy,borderBottom:`3px solid ${C.blue}`,padding:"10px 18px",display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
@@ -534,7 +661,7 @@ export default function Home() {
 
       <div style={{flex:1,display:"flex",minHeight:0}}>
 
-        {/* CHAT */}
+        {/* ── CHAT (composer modes) ── */}
         {mode!=="tracker" && (
           <div style={{flex:1,display:"flex",flexDirection:"column",minWidth:0}}>
             <div style={{flex:1,overflowY:"auto",padding:"16px 20px 0",display:"flex",flexDirection:"column",gap:12}}>
@@ -544,13 +671,19 @@ export default function Home() {
                     <div style={{background:C.white,border:`1px solid ${C.border}`,borderLeft:`4px solid ${C.blue}`,borderRadius:8,overflow:"hidden",marginBottom:6}}>
                       <div style={{background:C.navy,padding:"7px 13px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
                         <span style={{fontFamily:"monospace",fontSize:9.5,letterSpacing:1,color:C.lb,textTransform:"uppercase"}}>✉ Draft Email</span>
-                        <span style={{fontSize:9,color:"#3D6E9E"}}>ready to send</span>
+                        <span style={{fontSize:9,color:"#3D6E9E"}}>copy = auto-logged as sent</span>
                       </div>
                       <div style={{padding:"9px 13px",background:"#F0EDE8",borderBottom:`1px solid ${C.border}`,fontSize:12}}><strong style={{color:C.blue}}>Subject: </strong>{m.data.subj}</div>
                       <div style={{padding:13,lineHeight:1.8,color:"#1a1a2e",whiteSpace:"pre-wrap",fontSize:13}}>{m.data.body}</div>
                       <div style={{padding:"8px 13px",display:"flex",gap:7,borderTop:`1px solid ${C.border}`,background:"#FAFAF8"}}>
-                        <CopyBtn text={`Subject: ${m.data.subj}\n\n${m.data.body}`} label="Copy Email" style={{fontFamily:"inherit",fontSize:11,fontWeight:600,padding:"6px 13px",borderRadius:5,border:"none",cursor:"pointer",background:C.blue,color:"#fff"}}/>
-                        <CopyBtn text={m.data.subj} label="Copy Subject" style={{fontFamily:"inherit",fontSize:11,fontWeight:600,padding:"6px 13px",borderRadius:5,border:`1px solid ${C.blue}`,cursor:"pointer",background:"transparent",color:C.blue}}/>
+                        <CopyBtn
+                          text={`Subject: ${m.data.subj}\n\n${m.data.body}`}
+                          label="Copy Email"
+                          onCopied={()=>autoLog(m.data.meta, m.data.subj, "Cold")}
+                          style={{fontFamily:"inherit",fontSize:11,fontWeight:600,padding:"6px 13px",borderRadius:5,border:"none",cursor:"pointer",background:C.blue,color:"#fff"}}
+                        />
+                        <CopyBtn text={m.data.subj} label="Copy Subject"
+                          style={{fontFamily:"inherit",fontSize:11,fontWeight:600,padding:"6px 13px",borderRadius:5,border:`1px solid ${C.blue}`,cursor:"pointer",background:"transparent",color:C.blue}}/>
                       </div>
                     </div>
                     {m.data.diag?.length>0 && (
@@ -596,146 +729,146 @@ export default function Home() {
           </div>
         )}
 
-        {/* TRACKER */}
+        {/* ── TRACKER ── */}
         {mode==="tracker" && (
-          <div style={{flex:1,overflowY:"auto",padding:"16px 20px",display:"flex",flexDirection:"column",gap:12}}>
-            {/* Stats */}
-            <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:8,flexShrink:0}}>
-              {[[total,"Sent",C.navy],[`${total?Math.round(openedN/total*100):0}%`,"Open Rate",C.blue],[`${total?Math.round(repliedN/total*100):0}%`,"Reply Rate",C.blue],[meetingsN,"Meetings",C.green],[deadN,"No Response",C.orange]].map(([v,l,col],i)=>(
-                <div key={i} style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:8,padding:"11px 12px",textAlign:"center"}}>
-                  <div style={{fontSize:22,fontWeight:700,lineHeight:1,color:col}}>{v}</div>
-                  <div style={{fontSize:9,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.6,marginTop:3}}>{l}</div>
-                </div>
-              ))}
-            </div>
+          <div style={{flex:1,display:"flex",minHeight:0}}>
 
-            {hotAccount && (
-              <div style={{background:`linear-gradient(135deg,${C.navy} 0%,${C.blue} 100%)`,borderRadius:8,padding:"10px 14px",color:"#fff",display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
-                <span style={{fontSize:16}}>🔥</span>
-                <div>
-                  <strong style={{display:"block",fontSize:13}}>Follow up: {hotAccount.name} at {hotAccount.co}</strong>
-                  <span style={{fontSize:11.5,opacity:.8}}>{hotAccount.opens} open{hotAccount.opens>1?"s":""}, no reply — switch angles.</span>
-                </div>
-              </div>
-            )}
-
-            {/* Add form */}
-            <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden",flexShrink:0}}>
-              <div onClick={()=>setAddOpen(o=>!o)} style={{background:C.navy,padding:"9px 14px",fontFamily:"monospace",fontSize:9,letterSpacing:1,color:C.lb,textTransform:"uppercase",cursor:"pointer",display:"flex",justifyContent:"space-between"}}>
-                <span>+ Log Outreach</span><span>{addOpen?"▾":"▸"}</span>
-              </div>
-              {addOpen && (
-                <div style={{padding:14,display:"flex",flexDirection:"column",gap:9}}>
-                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9}}>
-                    <div><div style={{fontSize:9.5,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>Contact *</div><input style={inp} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Sarah Kim"/></div>
-                    <div><div style={{fontSize:9.5,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>Company *</div><input style={inp} value={form.co} onChange={e=>setForm(f=>({...f,co:e.target.value}))} placeholder="Kapitus"/></div>
-                  </div>
-                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9}}>
-                    <div><div style={{fontSize:9.5,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>Title</div><input style={inp} value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} placeholder="Head of Analytics"/></div>
-                    <div><div style={{fontSize:9.5,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>Subject</div><input style={inp} value={form.subj} onChange={e=>setForm(f=>({...f,subj:e.target.value}))} placeholder="Idea for your data team"/></div>
-                  </div>
-                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:9}}>
-                    <div><div style={{fontSize:9.5,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>Date</div><input style={inp} type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
-                    <div><div style={{fontSize:9.5,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>Type</div>
-                      <select style={sel} value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))}>
-                        {["Cold","Email 1","Email 2","Email 3","Email 4","Email 5","LinkedIn","Re-engage"].map(v=><option key={v}>{v}</option>)}
-                      </select></div>
-                    <div><div style={{fontSize:9.5,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>Status</div>
-                      <select style={sel} value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}>
-                        <option value="sent">Sent</option><option value="opened">Opened</option><option value="replied">Replied</option><option value="meeting">Meeting Booked</option><option value="dead">No Response</option>
-                      </select></div>
-                  </div>
-                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:9}}>
-                    <div><div style={{fontSize:9.5,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>Opens</div><input style={inp} type="number" min="0" value={form.opens} onChange={e=>setForm(f=>({...f,opens:e.target.value}))} placeholder="0"/></div>
-                    <div><div style={{fontSize:9.5,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>Replies</div><input style={inp} type="number" min="0" value={form.replies} onChange={e=>setForm(f=>({...f,replies:e.target.value}))} placeholder="0"/></div>
-                    <div><div style={{fontSize:9.5,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>Angle</div>
-                      <select style={sel} value={form.angle} onChange={e=>setForm(f=>({...f,angle:e.target.value}))}>
-                        <option value="">— Select —</option>
-                        {angles.map(a=><option key={a}>{a}</option>)}
-                      </select></div>
-                  </div>
-                  <div><div style={{fontSize:9.5,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>Notes</div><textarea style={{...inp,resize:"vertical",minHeight:50}} value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} placeholder="What did they say? Any objections? Next step?"/></div>
-                  <div style={{display:"flex",gap:7,justifyContent:"flex-end"}}>
-                    <button style={btnG} onClick={()=>setForm(emptyForm)}>Clear</button>
-                    <button style={btnP} onClick={saveRecord}>Save Outreach</button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Angle chart */}
-            {angleStats.length>0 && (
-              <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden",flexShrink:0}}>
-                <div style={{background:C.navy,padding:"8px 14px",fontFamily:"monospace",fontSize:9,letterSpacing:1,color:C.lb,textTransform:"uppercase"}}>Angle Performance</div>
-                {angleStats.map((a,i)=>(
-                  <div key={i} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 14px",borderBottom:i<angleStats.length-1?`1px solid #F5F3F0`:"none"}}>
-                    <div style={{fontSize:11.5,color:C.navy,width:130,flexShrink:0,fontWeight:500}}>{a.name}</div>
-                    <div style={{flex:1,height:7,background:"#F0EDE8",borderRadius:4,overflow:"hidden"}}><div style={{height:"100%",width:`${Math.round(a.sent/maxSent*100)}%`,background:C.blue,borderRadius:4}}/></div>
-                    <div style={{fontFamily:"monospace",fontSize:10,color:C.gray,width:80,textAlign:"right"}}>{a.sent} · {a.sent?Math.round(a.replied/a.sent*100):0}% reply</div>
+            {/* Main tracker area */}
+            <div style={{flex:1,overflowY:"auto",padding:"16px 20px",display:"flex",flexDirection:"column",gap:12}}>
+              {/* Stats */}
+              <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:8,flexShrink:0}}>
+                {[[total,"Sent",C.navy],[`${total?Math.round(openedN/total*100):0}%`,"Open Rate",C.blue],[`${total?Math.round(repliedN/total*100):0}%`,"Reply Rate",C.blue],[meetingsN,"Meetings",C.green],[deadN,"No Response",C.orange]].map(([v,l,col],i)=>(
+                  <div key={i} style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:8,padding:"11px 12px",textAlign:"center"}}>
+                    <div style={{fontSize:22,fontWeight:700,lineHeight:1,color:col}}>{v}</div>
+                    <div style={{fontSize:9,fontWeight:600,color:C.gray,textTransform:"uppercase",letterSpacing:.6,marginTop:3}}>{l}</div>
                   </div>
                 ))}
               </div>
-            )}
 
-            {/* Table */}
-            <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden"}}>
-              <div style={{background:C.navy,padding:"9px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
-                <span style={{fontFamily:"monospace",fontSize:9,letterSpacing:1,color:C.lb,textTransform:"uppercase"}}>Outreach Log</span>
-                <div style={{display:"flex",gap:6}}>
-                  <input style={{fontFamily:"inherit",fontSize:11,padding:"4px 8px",border:"1px solid #2D5A88",borderRadius:5,outline:"none",color:"#fff",background:"rgba(255,255,255,.1)",width:120}} placeholder="Search…" value={trkSearch} onChange={e=>setTrkSearch(e.target.value)}/>
-                  <select style={{fontFamily:"inherit",fontSize:11,padding:"4px 7px",border:"1px solid #2D5A88",borderRadius:5,outline:"none",color:"#fff",background:"rgba(255,255,255,.1)",cursor:"pointer"}} value={trkFStatus} onChange={e=>setTrkFStatus(e.target.value)}>
-                    <option value="">All Statuses</option>
-                    {Object.entries(STATUS_META).map(([v,m])=><option key={v} value={v}>{m.label}</option>)}
-                  </select>
-                  <select style={{fontFamily:"inherit",fontSize:11,padding:"4px 7px",border:"1px solid #2D5A88",borderRadius:5,outline:"none",color:"#fff",background:"rgba(255,255,255,.1)",cursor:"pointer"}} value={trkFAngle} onChange={e=>setTrkFAngle(e.target.value)}>
-                    <option value="">All Angles</option>
-                    {angles.map(a=><option key={a}>{a}</option>)}
-                  </select>
+              {hotAccount && (
+                <div style={{background:`linear-gradient(135deg,${C.navy} 0%,${C.blue} 100%)`,borderRadius:8,padding:"10px 14px",color:"#fff",display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
+                  <span style={{fontSize:16}}>🔥</span>
+                  <div>
+                    <strong style={{display:"block",fontSize:13}}>Follow up: {hotAccount.name} at {hotAccount.co}</strong>
+                    <span style={{fontSize:11.5,opacity:.8}}>{hotAccount.opens} open{hotAccount.opens>1?"s":""}, no reply — switch angles.</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Angle chart */}
+              {angleStats.length>0 && (
+                <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden",flexShrink:0}}>
+                  <div style={{background:C.navy,padding:"8px 14px",fontFamily:"monospace",fontSize:9,letterSpacing:1,color:C.lb,textTransform:"uppercase"}}>Angle Performance</div>
+                  {angleStats.map((a,i)=>(
+                    <div key={i} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 14px",borderBottom:i<angleStats.length-1?`1px solid #F5F3F0`:"none"}}>
+                      <div style={{fontSize:11.5,color:C.navy,width:130,flexShrink:0,fontWeight:500}}>{a.name}</div>
+                      <div style={{flex:1,height:7,background:"#F0EDE8",borderRadius:4,overflow:"hidden"}}><div style={{height:"100%",width:`${Math.round(a.sent/maxSent*100)}%`,background:C.blue,borderRadius:4}}/></div>
+                      <div style={{fontFamily:"monospace",fontSize:10,color:C.gray,width:80,textAlign:"right"}}>{a.sent} · {a.sent?Math.round(a.replied/a.sent*100):0}% reply</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Table */}
+              <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden"}}>
+                <div style={{background:C.navy,padding:"9px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
+                  <span style={{fontFamily:"monospace",fontSize:9,letterSpacing:1,color:C.lb,textTransform:"uppercase"}}>Outreach Log</span>
+                  <div style={{display:"flex",gap:6}}>
+                    <input style={{fontFamily:"inherit",fontSize:11,padding:"4px 8px",border:"1px solid #2D5A88",borderRadius:5,outline:"none",color:"#fff",background:"rgba(255,255,255,.1)",width:120}} placeholder="Search…" value={trkSearch} onChange={e=>setTrkSearch(e.target.value)}/>
+                    <select style={{fontFamily:"inherit",fontSize:11,padding:"4px 7px",border:"1px solid #2D5A88",borderRadius:5,outline:"none",color:"#fff",background:"rgba(255,255,255,.1)",cursor:"pointer"}} value={trkFStatus} onChange={e=>setTrkFStatus(e.target.value)}>
+                      <option value="">All Statuses</option>
+                      {Object.entries(STATUS_META).map(([v,m])=><option key={v} value={v}>{m.label}</option>)}
+                    </select>
+                    <select style={{fontFamily:"inherit",fontSize:11,padding:"4px 7px",border:"1px solid #2D5A88",borderRadius:5,outline:"none",color:"#fff",background:"rgba(255,255,255,.1)",cursor:"pointer"}} value={trkFAngle} onChange={e=>setTrkFAngle(e.target.value)}>
+                      <option value="">All Angles</option>
+                      {angles.map(a=><option key={a}>{a}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div style={{overflowY:"auto",maxHeight:400}}>
+                  {filtered.length===0 ? (
+                    <div style={{textAlign:"center",color:C.gray,padding:"32px 20px",fontSize:13,lineHeight:1.9,whiteSpace:"pre-line"}}>{records.length===0?"No outreach logged yet.\nCopy an email in One-Off or Sequence to auto-log it here.":"No records match."}</div>
+                  ) : (
+                    <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
+                      <thead><tr style={{background:"#FAFAF8",borderBottom:`1px solid ${C.border}`}}>
+                        {["Contact","Subject","Type","Status","Opens","Replies","Date","Angle",""].map((h,i)=>(
+                          <th key={i} style={{padding:"7px 10px",textAlign:"left",fontSize:9,fontWeight:700,color:C.gray,textTransform:"uppercase",letterSpacing:.6,whiteSpace:"nowrap"}}>{h}</th>
+                        ))}
+                      </tr></thead>
+                      <tbody>
+                        {filtered.map(r=>(
+                          <tr key={r.id} style={{borderBottom:`1px solid #F5F3F0`,cursor:"pointer"}} onClick={()=>setEditRec({...r})}>
+                            <td style={{padding:"8px 10px"}}><div style={{fontWeight:600,fontSize:12.5}}>{r.name||"—"}</div><div style={{color:C.gray,fontSize:11}}>{r.co||"—"}</div></td>
+                            <td style={{padding:"8px 10px",maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",fontSize:11.5}}>{r.subj||"—"}</td>
+                            <td style={{padding:"8px 10px",fontSize:11,color:C.gray}}>{r.type||"—"}</td>
+                            <td style={{padding:"8px 10px"}}><Badge status={r.status}/></td>
+                            <td style={{padding:"8px 10px",fontFamily:"monospace",fontSize:11.5}}>{r.opens||0}</td>
+                            <td style={{padding:"8px 10px",fontFamily:"monospace",fontSize:11.5}}>{r.replies||0}</td>
+                            <td style={{padding:"8px 10px",fontSize:11,color:C.gray,whiteSpace:"nowrap"}}>{r.date?new Date(r.date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}):"—"}</td>
+                            <td style={{padding:"8px 10px",fontSize:11,color:C.gray,maxWidth:90,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.angle||"—"}</td>
+                            <td style={{padding:"8px 10px"}} onClick={e=>e.stopPropagation()}>
+                              <div style={{display:"flex",gap:4}}>
+                                <button style={{fontSize:10,fontWeight:600,padding:"3px 7px",borderRadius:4,border:"none",cursor:"pointer",background:"#EBF3FC",color:C.blue}} onClick={()=>setEditRec({...r})}>Edit</button>
+                                <button style={{fontSize:10,fontWeight:600,padding:"3px 7px",borderRadius:4,border:"none",cursor:"pointer",background:"#FEF2F2",color:C.red}} onClick={()=>deleteRec(r.id)}>Del</button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
                 </div>
               </div>
-              <div style={{overflowY:"auto",maxHeight:340}}>
-                {filtered.length===0 ? (
-                  <div style={{textAlign:"center",color:C.gray,padding:"32px 20px",fontSize:13,lineHeight:1.9}}>{records.length===0?"No outreach logged yet.\nUse \"+ Log Outreach\" above.":"No records match."}</div>
-                ) : (
-                  <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
-                    <thead><tr style={{background:"#FAFAF8",borderBottom:`1px solid ${C.border}`}}>
-                      {["Contact","Subject","Type","Status","Opens","Replies","Date","Angle",""].map((h,i)=>(
-                        <th key={i} style={{padding:"7px 10px",textAlign:"left",fontSize:9,fontWeight:700,color:C.gray,textTransform:"uppercase",letterSpacing:.6,whiteSpace:"nowrap"}}>{h}</th>
-                      ))}
-                    </tr></thead>
-                    <tbody>
-                      {filtered.map(r=>(
-                        <tr key={r.id} style={{borderBottom:`1px solid #F5F3F0`,cursor:"pointer"}} onClick={()=>setEditRec({...r})}>
-                          <td style={{padding:"8px 10px"}}><div style={{fontWeight:600,fontSize:12.5}}>{r.name}</div><div style={{color:C.gray,fontSize:11}}>{r.co}</div></td>
-                          <td style={{padding:"8px 10px",maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",fontSize:11.5}}>{r.subj||"—"}</td>
-                          <td style={{padding:"8px 10px",fontSize:11,color:C.gray}}>{r.type||"—"}</td>
-                          <td style={{padding:"8px 10px"}}><Badge status={r.status}/></td>
-                          <td style={{padding:"8px 10px",fontFamily:"monospace",fontSize:11.5}}>{r.opens||0}</td>
-                          <td style={{padding:"8px 10px",fontFamily:"monospace",fontSize:11.5}}>{r.replies||0}</td>
-                          <td style={{padding:"8px 10px",fontSize:11,color:C.gray,whiteSpace:"nowrap"}}>{r.date?new Date(r.date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}):"—"}</td>
-                          <td style={{padding:"8px 10px",fontSize:11,color:C.gray,maxWidth:90,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.angle||"—"}</td>
-                          <td style={{padding:"8px 10px"}} onClick={e=>e.stopPropagation()}>
-                            <div style={{display:"flex",gap:4}}>
-                              <button style={{fontSize:10,fontWeight:600,padding:"3px 7px",borderRadius:4,border:"none",cursor:"pointer",background:"#EBF3FC",color:C.blue}} onClick={()=>setEditRec({...r})}>Edit</button>
-                              <button style={{fontSize:10,fontWeight:600,padding:"3px 7px",borderRadius:4,border:"none",cursor:"pointer",background:"#FEF2F2",color:C.red}} onClick={()=>deleteRec(r.id)}>Del</button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+            </div>
+
+            {/* Right panel: natural language updates */}
+            <div style={{width:290,flexShrink:0,borderLeft:`1px solid ${C.border}`,background:C.white,display:"flex",flexDirection:"column"}}>
+              <div style={{background:C.navy,padding:"9px 13px",fontFamily:"monospace",fontSize:9,letterSpacing:1,color:C.lb,textTransform:"uppercase"}}>Update Records</div>
+              <div style={{flex:1,overflowY:"auto",padding:"12px 14px",display:"flex",flexDirection:"column",gap:9}}>
+                <div style={{background:"#F0EDE8",borderRadius:7,padding:"10px 12px",fontSize:11.5,color:C.navy,lineHeight:1.7}}>
+                  <strong style={{display:"block",fontSize:9,color:C.blue,textTransform:"uppercase",letterSpacing:.5,marginBottom:4}}>Just tell me</strong>
+                  "John Smith at Kapitus — 3 opens, no reply"<br/>
+                  "Sarah at Aprimo replied, book a meeting"<br/>
+                  "Marcus Lee — dead, no response"<br/>
+                  "FIA Tech — opened, they responded"
+                </div>
+                {trkHistory.map((m,i)=>(
+                  <div key={i} style={{display:"flex",gap:7,flexDirection:m.role==="user"?"row-reverse":"row"}}>
+                    <div style={{width:22,height:22,borderRadius:"50%",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,fontWeight:700,background:m.role==="user"?C.blue:C.navy,color:m.role==="user"?C.white:C.lb}}>{m.role==="user"?"CH":"Σ"}</div>
+                    <div style={{maxWidth:"85%",padding:"8px 11px",borderRadius:8,fontSize:12,lineHeight:1.6,whiteSpace:"pre-wrap",background:m.role==="user"?C.navy:C.cream,color:m.role==="user"?C.white:C.navy,border:m.role==="user"?"none":`1px solid ${C.border}`}}>{m.text}</div>
+                  </div>
+                ))}
+                {trkLoading && (
+                  <div style={{display:"flex",gap:7}}>
+                    <div style={{width:22,height:22,borderRadius:"50%",background:C.navy,display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,fontWeight:700,color:C.lb}}>Σ</div>
+                    <div style={{padding:"8px 11px",borderRadius:8,background:C.cream,border:`1px solid ${C.border}`}}><Dots/></div>
+                  </div>
                 )}
+                <div ref={trkChatEndRef}/>
+              </div>
+              <div style={{padding:"10px 14px",borderTop:`1px solid ${C.border}`}}>
+                <div style={{display:"flex",gap:7,alignItems:"flex-end"}}>
+                  <textarea value={trkInput} onChange={e=>setTrkInput(e.target.value)} onKeyDown={onTrkKey}
+                    placeholder="John Smith at Kapitus — 3 opens..."
+                    rows={2} style={{flex:1,fontFamily:"inherit",fontSize:12,padding:"8px 10px",border:`1.5px solid ${C.border}`,borderRadius:7,outline:"none",resize:"none",lineHeight:1.5,maxHeight:90,minHeight:38,color:C.navy,background:C.cream}}/>
+                  <button onClick={sendTrkUpdate} disabled={trkLoading} style={{width:36,height:36,background:C.navy,border:"none",borderRadius:7,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                    </svg>
+                  </button>
+                </div>
               </div>
             </div>
+
           </div>
         )}
 
-        {/* SIDEBAR */}
+        {/* ── SIDEBAR (sequence/objections/subjects) ── */}
         {hasSide && (
           <div style={{width:330,flexShrink:0,borderLeft:`1px solid ${C.border}`,background:C.white,display:"flex",flexDirection:"column",overflow:"hidden"}}>
             <div style={{background:C.navy,padding:"9px 13px",fontFamily:"monospace",fontSize:9.5,letterSpacing:1,color:C.lb,textTransform:"uppercase",flexShrink:0,display:"flex",justifyContent:"space-between"}}>
               <span>{mode==="sequence"?"Sequence Output":mode==="objections"?"Objection Map":"Subject Lines"}</span>
-              <span style={{fontSize:9,color:"#2D5A88"}}>{mode==="sequence"?"5 emails + LinkedIn":mode==="objections"?"map + reframe":"15 lines + A/B"}</span>
+              <span style={{fontSize:9,color:"#2D5A88"}}>{mode==="sequence"?"copy = logged as sent":mode==="objections"?"map + reframe":"15 lines + A/B"}</span>
             </div>
             <div style={{flex:1,overflowY:"auto",padding:10}}>
               {mode==="sequence" && !seqResult && <p style={{color:C.gray,fontSize:12.5,textAlign:"center",marginTop:36,lineHeight:1.8,padding:"0 14px"}}>Your sequence will appear here.</p>}
@@ -743,7 +876,14 @@ export default function Home() {
                 <>
                   {seqResult.diag?.length>0 && <Accordion title="Pre-Write Diagnostic"><DiagRows rows={seqResult.diag}/></Accordion>}
                   {seqResult.liNote && <SeqPiece label="LinkedIn Note" body={seqResult.liNote} isNote/>}
-                  {seqResult.emails?.map(e=><SeqPiece key={e.n} label={`Email ${e.n} — ${["","Pain-Led","Peer Use Case","Urgency + Proof","Objection-Aware","Break-Up"][e.n]}${e.type?` · ${e.type}`:""}`} subj={e.subj} day={e.day} body={e.body}/>)}
+                  {seqResult.emails?.map(e=>(
+                    <SeqPiece
+                      key={e.n}
+                      label={`Email ${e.n} — ${["","Pain-Led","Peer Use Case","Urgency + Proof","Objection-Aware","Break-Up"][e.n]}${e.type?` · ${e.type}`:""}`}
+                      subj={e.subj} day={e.day} body={e.body}
+                      onCopy={()=>autoLog(seqResult.meta, e.subj, `Email ${e.n}`)}
+                    />
+                  ))}
                   {seqResult.strategy && <div style={{marginTop:6,padding:"9px 11px",background:"#F0EDE8",borderRadius:7,fontSize:11,lineHeight:1.7,borderLeft:`3px solid ${C.blue}`}}><div style={{fontSize:9,fontWeight:700,color:C.blue,textTransform:"uppercase",letterSpacing:.7,marginBottom:4}}>Strategy</div>{seqResult.strategy}</div>}
                 </>
               )}
